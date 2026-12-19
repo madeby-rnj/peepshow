@@ -967,6 +967,21 @@ h3 {
   }
 }
 @media (max-width: 370px) {
+  header > .space {
+    display: none;
+  }
+  .source-link {
+    margin-inline-start: auto;
+  }
+  header #openFile {
+    width: 42px;
+    padding: 0;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  #openFile span {
+    display: none;
+  }
   strong {
     font-size: 17px;
   }
