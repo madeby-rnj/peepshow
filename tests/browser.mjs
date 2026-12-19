@@ -1,5 +1,5 @@
 import { chromium } from "playwright";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { once } from "node:events";
 import assert from "node:assert/strict";
 import { createServer } from "../server.js";
@@ -103,12 +103,6 @@ try {
     assert.equal(await page.isVisible("#boxA"), true);
     await page.click("#play");
     await page.click("#clearFaces");
-    await page.click("#record");
-    await page.waitForTimeout(600);
-    const clip = page.waitForEvent("download", { timeout: 6000 });
-    await page.click("#record");
-    assert.match((await clip).suggestedFilename(), /^PeepShow-.*\.(webm|mp4)$/);
-    await page.click("#dismiss");
     await page.click("#play");
     // Recording duration varies with machine speed. Use the same clear frame
     // for each ray check so that a blink during playback cannot affect it.
@@ -262,6 +256,39 @@ try {
   await page.click("#dismiss");
   await page.click("#undo");
   await waitForStatus("No manual line at this time");
+  await page.locator("video").evaluate(async (video) => {
+    video.pause();
+    if (video.currentTime === 0) return;
+    const seeked = new Promise((resolve) =>
+      video.addEventListener("seeked", resolve, { once: true }),
+    );
+    video.currentTime = 0;
+    await seeked;
+  });
+  const mp4Supported = await page.evaluate(() =>
+    ["video/mp4;codecs=avc1", "video/mp4;codecs=avc3", "video/mp4"].some(
+      (type) => MediaRecorder.isTypeSupported(type),
+    ),
+  );
+  await page.click("#record");
+  if (mp4Supported) {
+    await page.waitForFunction(() =>
+      document.querySelector("#record").classList.contains("recording"),
+    );
+    const clip = page.waitForEvent("download", { timeout: 6000 });
+    // Let the synthetic clip finish and exercise the automatic save path.
+    const recording = await clip;
+    assert.match(recording.suggestedFilename(), /^PeepShow-.*\.mp4$/);
+    const contents = readFileSync(await recording.path());
+    assert.equal(contents.toString("ascii", 4, 8), "ftyp");
+    await page.click("#dismiss");
+    console.log("MP4 filename and container verified");
+  } else {
+    assert.match(
+      await page.innerText("#notice"),
+      /MP4 recording is unavailable/,
+    );
+  }
   await page.setViewportSize({ width: 375, height: 760 });
   const phone = await page.context().newCDPSession(page);
   await phone.send("Emulation.setTouchEmulationEnabled", { enabled: true });

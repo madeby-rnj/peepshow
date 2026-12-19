@@ -1103,7 +1103,10 @@ $("expand").onclick = async () => {
 };
 $("empty").onclick = $("openFile").onclick = () => $("file").click();
 function stop() {
-  if (rec?.state === "recording") rec.stop();
+  if (rec?.state === "recording") {
+    $("record").disabled = true;
+    rec.stop();
+  }
 }
 function source(stream, file) {
   clearExport();
@@ -1163,7 +1166,7 @@ $("cam").onclick = async () => {
 };
 v.onended = stop;
 $("record").onclick = async () => {
-  if (rec?.state === "recording") return stop();
+  if (rec) return stop();
   if (marking || picker.drawing) return error("Finish the selection first.");
   if ((!model && mode !== "manual") || v.readyState < 2)
     return error("Wait for the tracker and video to load.");
@@ -1176,36 +1179,53 @@ $("record").onclick = async () => {
   button.disabled = true;
   try {
     error("");
-    const format = ["video/webm", "video/mp4"].find((type) =>
-      MediaRecorder.isTypeSupported(type),
-    );
-    if (!format)
-      return error("This browser doesn't support WebM or MP4 recording.");
     await v.play();
     out = canvas.captureStream(30);
     const chunks = [];
     if (!live && !v.muted && v.captureStream)
       for (const track of v.captureStream().getAudioTracks())
         out.addTrack(track);
+    const audioCodec = out.getAudioTracks().length ? ",mp4a.40.2" : "";
+    const format = [
+      `video/mp4;codecs=avc1${audioCodec}`,
+      `video/mp4;codecs=avc3${audioCodec}`,
+      "video/mp4",
+    ].find((type) => MediaRecorder.isTypeSupported(type));
+    if (!format) {
+      out.getTracks().forEach((track) => track.stop());
+      return error(
+        "MP4 recording is unavailable in this browser. Try Chrome or Edge.",
+      );
+    }
     const recorder = (rec = new MediaRecorder(out, {
       mimeType: format,
       videoBitsPerSecond: 6000000,
     }));
-    recorder.ondataavailable = (e) => chunks.push(e.data);
-    recorder.onstop = () => {
-      const blob = new Blob(chunks, { type: format });
-      out.getTracks().forEach((t) => t.stop());
-      icon("record", "circle", "Record overlay");
-      button.classList.remove("recording");
-      saveExport(blob, format === "video/mp4" ? "mp4" : "webm");
+    let failed = false;
+    recorder.ondataavailable = (e) => {
+      if (e.data.size) chunks.push(e.data);
     };
-    recorder.onerror = () =>
+    recorder.onstop = () => {
+      out.getTracks().forEach((t) => t.stop());
+      icon("record", "circle", "Record MP4");
+      button.classList.remove("recording");
+      button.disabled = false;
+      rec = null;
+      if (failed) return;
+      if (!chunks.length)
+        return error("No video was recorded. Try a longer clip.");
+      saveExport(new Blob(chunks, { type: "video/mp4" }), "mp4");
+    };
+    recorder.onerror = () => {
+      failed = true;
       error("Recording failed. Check available memory or try a shorter clip.");
+    };
     recorder.start(1000);
     button.classList.add("recording");
-    icon("record", "square", "Stop & save");
+    icon("record", "square", "Stop & save MP4");
   } catch (e) {
     out?.getTracks().forEach((t) => t.stop());
+    rec = null;
     error(e);
   } finally {
     button.disabled = false;
