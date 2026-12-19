@@ -119,7 +119,8 @@ strong {
   color: #cdd2f8;
   margin-right: 16px;
 }
-header button {
+header button,
+.source-link {
   order: 2;
   border-radius: 30px;
   padding: 0 21px;
@@ -128,12 +129,25 @@ header button {
   background: #ffffff10;
   border: 1px solid #ffffff42;
 }
+.source-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-shrink: 0;
+  padding-inline: 13px;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
 header button.primary {
   background: #5566ff;
   border: 1px solid #8390ff;
   box-shadow: 0 3px 15px #1a29a52b;
 }
-header button:hover {
+header button:hover,
+.source-link:hover,
+.source-link:focus-visible {
   background: #383d7d;
 }
 header button.primary:hover {
@@ -846,11 +860,15 @@ h3 {
     gap: 6px;
     padding: 0 13px;
   }
-  #cam {
+  #cam,
+  .source-link {
     font-size: 0;
     gap: 0;
     width: 42px;
     padding: 0;
+  }
+  .source-link span {
+    display: none;
   }
   .hero {
     padding: 23px 4px;
