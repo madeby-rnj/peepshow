@@ -4,7 +4,7 @@
 
 PeepShow turns a glance into a replay. Open a video or use your webcam, choose whose eyes to follow, and record an estimated gaze overlay in your browser. It also supports hand-placed lines for frames where automatic estimation is unreliable. Video, camera frames, and exports stay on your device.
 
-[Run locally](#run-locally) · [Fork and reuse](#fork-and-reuse) · [Overlay modes](#choose-the-right-overlay)
+[Open PeepShow](https://peepshow.vercel.app/) · [Run locally](#run-locally) · [Fork and reuse](#fork-and-reuse) · [Overlay modes](#choose-the-right-overlay)
 
 ## Fork and reuse
 
