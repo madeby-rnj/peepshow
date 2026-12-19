@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="440" viewBox="0 0 960 440" role="img" aria-labelledby="title desc">
+  <title id="title">How PeepShow works</title>
+  <desc id="desc">Local video or webcam frames go into the browser studio. Estimated gaze or a manual line can be exported as an image or clip.</desc>
+  <rect width="960" height="440" rx="32" fill="#101235"/>
+  <circle cx="831" cy="104" r="206" fill="#1b2053"/>
+  <path d="M720 112Q792 24 864 112Q792 200 720 112Z" fill="#363e8e"/>
+  <circle cx="792" cy="112" r="34" fill="#abb4ff"/>
+  <circle cx="792" cy="112" r="15" fill="#151942"/>
+  <g font-family="system-ui,sans-serif">
+    <text x="48" y="79" fill="#afbbff" font-size="20" letter-spacing="4">PEEPSHOW</text>
+    <text x="48" y="149" fill="#fff" font-size="54" font-weight="700">From glance to replay.</text>
+    <g fill="#222754" stroke="#495490">
+      <rect x="48" y="211" width="252" height="146" rx="18"/>
+      <rect x="354" y="211" width="252" height="146" rx="18"/>
+      <rect x="660" y="211" width="252" height="146" rx="18"/>
+    </g>
+    <g fill="#fff" font-size="25" font-weight="700">
+      <text x="69" y="267">Open a source</text><text x="375" y="267">Place the overlay</text><text x="681" y="267">Export locally</text>
+    </g>
+    <g fill="#ccd3fc" font-size="18">
+      <text x="69" y="311">Video file or webcam</text><text x="375" y="311">Estimate or draw a line</text><text x="681" y="311">PNG or annotated clip</text>
+      <text x="48" y="402">Your frames stay in your browser.</text>
+    </g>
+    <g fill="none" stroke="#a4afff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M316 282h23m-9-9 9 9-9 9"/><path d="M622 282h23m-9-9 9 9-9 9"/>
+    </g>
+  </g>
+</svg>

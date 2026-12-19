@@ -1,0 +1,40 @@
+{
+  "name": "peepshow-studio",
+  "version": "1.0.0",
+  "description": "PeepShow – local eye tracking and gaze overlays for video and webcam",
+  "scripts": {
+    "setup": "node setup.mjs && npm run build",
+    "build": "node build.mjs",
+    "build:vercel": "node build.mjs --static",
+    "prestart": "npm run setup",
+    "check": "npm test && npm audit --audit-level=high",
+    "start": "node server.js",
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "npm run build && node tests/browser.mjs",
+    "format": "prettier --write studio.mjs regions.mjs gaze.mjs interview.mjs overlay.mjs build.mjs setup.mjs server.js index.html style.css tests/*.mjs"
+  },
+  "keywords": [
+    "gaze-tracking",
+    "mediapipe",
+    "video",
+    "computer-vision",
+    "privacy"
+  ],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@fontsource-variable/plus-jakarta-sans": "5.3.1",
+    "@mediapipe/tasks-vision": "^0.10.22-rc.20250304",
+    "lucide": "^1.94.0"
+  },
+  "private": true,
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.66.1",
+    "prettier": "3.10.3"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

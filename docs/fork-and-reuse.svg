@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="315" viewBox="0 0 960 315" role="img" aria-labelledby="title desc">
+  <title id="title">Fork and reuse PeepShow</title>
+  <desc id="desc">Fork on GitHub, customize and test locally, and publish your own static build.</desc>
+  <rect width="960" height="315" rx="28" fill="#e9ecff"/>
+  <g font-family="system-ui,sans-serif" fill="#141944">
+    <text x="49" y="74" font-size="40" font-weight="700">Make PeepShow your own.</text>
+    <path d="M66 132h770" stroke="#9ba8e8" stroke-width="3"/>
+    <g fill="#4657ca"><circle cx="66" cy="132" r="11"/><circle cx="369" cy="132" r="11"/><circle cx="677" cy="132" r="11"/></g>
+    <g font-size="25" font-weight="700">
+      <text x="49" y="188">Fork on GitHub</text><text x="352" y="188">Customize locally</text><text x="660" y="188">Publish your build</text>
+    </g>
+    <g font-size="18" fill="#37406f">
+      <text x="49" y="226">Clone your copy.</text><text x="352" y="226">Edit and run the checks.</text><text x="660" y="226">Import your fork in Vercel.</text>
+      <text x="49" y="279">Keep the ISC copyright and permission notice with reused code.</text>
+    </g>
+  </g>
+</svg>

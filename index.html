@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' blob:; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none';"
+  /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
+    PeepShow | Browser-Based Eye Tracking &amp; Gaze Overlay Studio</title
+  ><link rel="stylesheet" href="style.css" /><link
+    rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 40' fill='none'%3E%3Cpath d='M2 20Q24 -10 46 20Q24 50 2 20Z' fill='%23fff'/%3E%3Ccircle cx='24' cy='20' r='12.5' fill='%235467ff'/%3E%3Cpath d='M24 9C25 17 27 19 35 20C27 21 25 23 24 31C23 23 21 21 13 20C21 19 23 17 24 9' fill='white'/%3E%3C/svg%3E"
+  />
+  <meta name="theme-color" content="#090933" />
+  <meta
+    name="description"
+    content="Estimate eye gaze in video or webcam footage, draw gaze lines, and export annotated clips with PeepShow, a free open-source browser studio."
+  />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="PeepShow | Eye Tracking &amp; Gaze Overlay Studio" />
+  <meta property="og:description" content="Open a video or start your camera to estimate gaze, annotate eye lines, and export overlays in your browser." />
+  <meta name="twitter:card" content="summary" />
+  <!-- production-metadata -->
+  <body>
+    <div class="curtain" aria-hidden="true"></div>
+    <header>
+      <strong
+        ><img
+          width="42"
+          height="38"
+          src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 40' fill='none'%3E%3Cpath d='M2 20Q24 -10 46 20Q24 50 2 20Z' fill='%23fff'/%3E%3Ccircle cx='24' cy='20' r='12.5' fill='%235467ff'/%3E%3Cpath d='M24 9C25 17 27 19 35 20C27 21 25 23 24 31C23 23 21 21 13 20C21 19 23 17 24 9' fill='white'/%3E%3C/svg%3E"
+          alt=""
+        />PeepShow</strong
+      ><span class="local"
+        ><i data-lucide="shield-check"></i>On-device processing</span
+      >
+      <div class="space"></div>
+      <button id="cam" title="Toggle camera">
+        <i data-lucide="video"></i>Camera</button
+      ><button id="openFile" class="primary">
+        <i data-lucide="upload"></i>Open video</button
+      ><input hidden type="file" accept="video/*" id="file" />
+    </header>
+    <div class="hero">
+      <h1>
+        Eyes up here.<span class="peepers" aria-hidden="true"
+          ><span></span><span></span
+        ></span>
+      </h1>
+      <p>Track eye movement in a video or live on camera.</p>
+    </div>
+    <main>
+      <section aria-label="Video workspace">
+        <div class="player">
+          <div class="toolbar">
+            <i data-lucide="film"></i><b id="filename">Sample video</b
+            ><small id="resolution"></small>
+            <div class="space"></div>
+            <button id="record">
+              <i data-lucide="circle"></i>Record overlay
+            </button>
+            <div id="faceTools">
+              <div class="boxRow">
+                <button
+                  id="pickA"
+                  title="Draw a rectangle around the person whose gaze to follow"
+                >
+                  <i data-lucide="scan-face"></i> Track A
+                </button>
+                <button
+                  id="pickB"
+                  title="Draw a rectangle around the other person"
+                >
+                  <i data-lucide="scan-face"></i> Target B
+                </button>
+                <div id="boxOptions" hidden>
+                  <button id="swapFaces" title="Swap A and B">
+                    <i data-lucide="arrow-left-right"></i>
+                  </button>
+                  <button
+                    id="clearFaces"
+                    title="Clear face boxes and return to automatic detection"
+                  >
+                    Clear
+                  </button>
+                  <label
+                    ><input id="showBoxes" type="checkbox" checked />
+                    Boxes</label
+                  >
+                </div>
+                <span id="pickHint" role="status" hidden></span>
+              </div>
+            </div>
+          </div>
+          <div id="picture">
+            <button hidden id="empty">
+              <i data-lucide="file-video"></i><b>Drop a video here</b
+              ><span>or tap to choose a file</span></button
+            ><canvas id="screenView"></canvas>
+            <div id="faceLayer" hidden>
+              <div id="boxA" hidden><span>A</span></div>
+              <div id="boxB" hidden><span>B</span></div>
+            </div>
+          </div>
+          <video hidden playsinline id="video" preload="auto"></video>
+          <div class="controls">
+            <input
+              type="range"
+              id="seek"
+              min="0"
+              max="1"
+              step=".001"
+              value="0"
+              aria-label="Seek"
+            />
+            <div class="row">
+              <button id="play" title="Play or pause">
+                <i data-lucide="play"></i></button
+              ><button id="sound" title="Toggle sound">
+                <i data-lucide="volume-2"></i></button
+              ><code id="time"></code>
+              <div class="space"></div>
+              <select id="speed" aria-label="Playback speed">
+                <option value=".5">0.5×</option>
+                <option value="1" selected>1×</option>
+                <option value="1.5">1.5×</option>
+                <option value="2">2×</option></select
+              ><button id="snapshot" title="Save PNG frame">
+                <i data-lucide="camera"></i></button
+              ><button id="expand" title="Full screen">
+                <i data-lucide="maximize"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="row info">
+          <span id="status">Loading tracker…</span>
+          <div class="space"></div>
+          <code id="readout"></code><span id="count"></span>
+        </div>
+        <p id="notice" role="alert"></p>
+        <div id="saved" hidden>
+          <i data-lucide="check-circle"></i><span id="resultName"></span>
+          <div class="space"></div>
+          <a id="saveAgain" download>Save again</a
+          ><button id="share" hidden><i data-lucide="share-2"></i>Share</button
+          ><button id="dismiss" aria-label="Dismiss export">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+      </section>
+      <aside>
+        <div class="row title">
+          <i data-lucide="sliders-horizontal"></i><b>Tracking</b>
+          <div class="space"></div>
+          <button id="reset" title="Reset controls">
+            <i data-lucide="rotate-ccw"></i>
+          </button>
+        </div>
+        <article>
+          <label for="mode">Tracking mode</label
+          ><select id="mode">
+            <option value="interview">Interview · 3D estimate</option>
+            <option value="ray">Live ray · estimate</option>
+            <option value="gaze">Strict gaze direction</option>
+            <option value="hit">Face hit · one way</option>
+            <option value="pair">Mutual gaze</option>
+            <option value="map">Calibrated point</option>
+            <option value="manual">Manual keyframes</option>
+          </select>
+          <p id="help"></p>
+          <label id="subjectLabel" for="subject">Follow</label
+          ><select id="subject">
+            <option>Leftmost face</option>
+            <option>Rightmost face</option></select
+          ><button id="calibrate" style="width: 100%; margin-top: 10px">
+            Set straight-ahead gaze
+          </button>
+          <div hidden id="mapping">
+            <p id="quality"></p>
+            <div class="row">
+              <button id="mark">Mark target</button
+              ><button id="clearMap">Clear</button
+              ><button id="undo">Remove nearest</button>
+            </div>
+            <div id="keyList"></div>
+          </div>
+        </article>
+        <div id="interviewSettings">
+          <details>
+            <summary>Projection settings</summary>
+            <p>
+              For a known look at the other person’s eyes, pause on that frame
+              to set the angle corrections.
+            </p>
+            <button id="align">Align to other eyes</button>
+            <label for="spacing"
+              >Spacing (m)<input
+                type="number"
+                id="spacing"
+                min=".25"
+                max="5"
+                step=".01"
+                value=".76"
+            /></label>
+            <label for="depth"
+              >Depth offset (m)<input
+                type="number"
+                id="depth"
+                min="-2"
+                max="2"
+                step=".01"
+                value=".06"
+            /></label>
+            <p>
+              Set the starting horizontal spacing between faces. Positive depth
+              moves the other person toward the camera.
+            </p>
+            <label
+              >Fixed camera<input
+                type="checkbox"
+                checked
+                id="fixedCamera" /></label
+            ><label for="gain"
+              >Iris sensitivity <output id="gainOut"></output></label
+            ><input
+              type="range"
+              id="gain"
+              min="0.25"
+              max="1.75"
+              step=".05"
+              value="1"
+            />
+            <label for="yaw">Yaw correction <output id="yawOut"></output></label
+            ><input
+              type="range"
+              id="yaw"
+              min="-30"
+              max="30"
+              step=".5"
+              value="0"
+            />
+            <label for="pitch"
+              >Pitch correction <output id="pitchOut"></output></label
+            ><input
+              type="range"
+              id="pitch"
+              min="-30"
+              max="30"
+              step=".5"
+              value="0"
+            />
+            <label for="smooth"
+              >Smoothing <output id="smoothOut"></output></label
+            ><input
+              type="range"
+              id="smooth"
+              min="0"
+              max="250"
+              step="5"
+              value="85"
+            />
+            <label for="glow">Beam glow <output id="glowOut"></output></label
+            ><input
+              type="range"
+              id="glow"
+              min="0"
+              max="100"
+              step="1"
+              value="90"
+            />
+            <label
+              >Angle readout<input id="hud" type="checkbox" checked
+            /></label>
+            <label
+              >Top-down view<input id="chart" type="checkbox" checked
+            /></label>
+          </details>
+        </div>
+        <details id="stylePanel">
+          <summary>Overlay style</summary>
+          <div id="autoPanel">
+            <label
+              >Auto colors<input type="checkbox" id="autoTone" checked
+            /></label>
+            <div class="legend">
+              <span>Face</span><span>Upper body</span><span>Free ray</span>
+            </div>
+          </div>
+          <div id="rayControls">
+            <label for="reach"
+              >Ray length <code id="reachLabel">Auto</code></label
+            >
+            <input
+              id="reach"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value="0"
+            />
+          </div>
+
+          <label>Line color <span id="colors"></span></label
+          ><label for="weight">Line width <code id="widthText"></code></label
+          ><input
+            type="range"
+            id="weight"
+            min="0.5"
+            max="8"
+            step="0.5"
+            value="1.5"
+          />
+          <label>Eye markers<input type="checkbox" id="markers" /></label
+          ><label
+            >Eye close-up<input type="checkbox" checked id="inset"
+          /></label>
+        </details>
+        <article class="zoom">
+          <label><span>Eye preview</span><i data-lucide="scan"></i></label
+          ><canvas id="preview" width="480" height="164"></canvas>
+        </article>
+      </aside>
+    </main>
+    <footer>
+      <span
+        ><i data-lucide="lock-keyhole"></i> Your footage stays on this
+        device.</span
+      ><button id="guideBtn">
+        <i data-lucide="circle-help"></i>Quick guide
+      </button>
+    </footer>
+    <dialog id="guide" aria-labelledby="guideTitle">
+      <form method="dialog">
+        <button aria-label="Close guide"><i data-lucide="x"></i></button>
+      </form>
+      <h2 id="guideTitle">How to use PeepShow</h2>
+      <p>
+        Open a clip you have permission to use, or start the camera. The tracker
+        estimates gaze from the head and eyes. It can miss glances, especially
+        in profile.
+      </p>
+      <h3>Pick a face</h3>
+      <p>
+        Use Track A and drag a box around the full face. Target B marks the
+        other person. A dashed box means the tracker is searching. Clear returns
+        to automatic tracking.
+      </p>
+      <h3>Read the line</h3>
+      <p>
+        In Interview mode, amber means the ray passes near a face, gold marks
+        the upper body zone, and cyan shows the estimated direction elsewhere.
+        Distance depends on your projection settings.
+      </p>
+      <h3>Save a replay</h3>
+      <p>
+        Record overlay saves the current playback. The camera icon under the
+        video saves a still. The boxes stay out of exports. Get consent before
+        sharing footage.
+      </p>
+    </dialog>
+    <script src="node_modules/lucide/dist/umd/lucide.min.js"></script>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
