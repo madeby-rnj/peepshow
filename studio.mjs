@@ -10,6 +10,7 @@ import {
   recoverEyes,
 } from "./regions.mjs";
 import { angles, filterAngles, interviewProjection } from "./interview.mjs";
+import { readTrack } from "./track.mjs";
 import { drawInterview } from "./overlay.mjs";
 import {
   FilesetResolver,
@@ -46,6 +47,7 @@ function icon(id, name, text = "") {
 icons();
 let loadingDetector = false;
 let model,
+  track,
   color,
   faces = [],
   detectedCount = 0,
@@ -628,7 +630,7 @@ $("mark").onclick = () => {
     return error("Manual keyframes require a recorded clip.");
   if (v.readyState < 2 || v.seeking)
     return error("Wait for the video to load.");
-  if (mode !== "manual" && (!model || !faces.length))
+  if (mode !== "manual" && ((!model && !track) || !faces.length))
     return error("Wait for a visible face.");
   if (rec?.state === "recording")
     return error("Finish recording before marking a target.");
@@ -791,7 +793,7 @@ function render() {
       dh,
     );
   }
-  if (!model && mode !== "manual") return;
+  if (!model && !track && mode !== "manual") return;
   if (last !== frameTime || !outcome) {
     outcome = analyze(list, W, H);
     if (typeof outcome === "string" && !outcome.startsWith("Checking")) {
@@ -916,17 +918,18 @@ function detectSelected() {
   const [a, b] = picker.slots;
   // If both crops succeed, skip the full-frame pass. On a miss, only
   // accept a full-frame match whose center is in the user's selection.
-  let automatic = a && b && secondary ? null : detect();
+  let automatic = a && b && secondary && !track ? null : detect();
   const candidates = picker.slots.map((slot) => {
     if (!slot) return null;
-    if (!slot.found) followPatch(v, slot, frameTime);
+    if (!track && !slot.found) followPatch(v, slot, frameTime);
     const cropped =
+      !track &&
       secondary &&
       regionFace(v, slot, secondary, roiContext, attachBearing, v.paused);
     if (cropped) return cropped;
     automatic ??= detectFullFrame();
     const matched = automatic.find((f) => containsFace(slot.box, f));
-    if (matched || !boxDetector) return matched || null;
+    if (matched || track || !boxDetector) return matched || null;
     const box = slot.box;
     const region = {
       x: box.x - box.w / 2,
@@ -973,6 +976,7 @@ function detectFullFrame() {
   return full;
 }
 function detect() {
+  if (track) return track(frameTime);
   const full = detectFullFrame();
   if (
     full.length === 2 ||
@@ -1056,7 +1060,7 @@ function tick() {
     if (previous !== decoded || last !== frameTime || dirty) {
       dirty = false;
       previous = decoded;
-      if (model && last !== frameTime) {
+      if ((track || model) && last !== frameTime) {
         try {
           const detected = picker.selected()
             ? detectSelected()
@@ -1174,14 +1178,134 @@ $("expand").onclick = async () => {
   }
 };
 $("empty").onclick = $("openFile").onclick = () => $("file").click();
+if (!__PEEPSHOW_HOSTED__) {
+  async function validateClip(blob, signal) {
+    const probe = document.createElement("video");
+    const objectUrl = URL.createObjectURL(blob);
+    try {
+      return await new Promise((resolve) => {
+        const timer = setTimeout(cancel, 10000);
+        function finish(valid) {
+          signal.removeEventListener("abort", cancel);
+          clearTimeout(timer);
+          resolve(valid);
+        }
+        function cancel() {
+          finish(false);
+        }
+        signal.addEventListener("abort", cancel, { once: true });
+        probe.onerror = cancel;
+        probe.onloadeddata = () =>
+          finish(probe.videoWidth > 0 && probe.duration <= 600);
+        probe.preload = "auto";
+        probe.muted = true;
+        probe.src = objectUrl;
+      });
+    } finally {
+      probe.removeAttribute("src");
+      probe.load();
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+  const dialog = $("linkDialog");
+  const input = $("postLink");
+  const message = $("linkStatus");
+  const hint = message.textContent;
+  let pending;
+  function setBusy(busy) {
+    for (const element of [input, $("importLink"), $("pasteLink")])
+      element.disabled = busy;
+  }
+  $("openLink").hidden = false;
+  $("openLink").onclick = () => dialog.showModal();
+  input.oninput = () => {
+    message.textContent = hint;
+  };
+  $("pasteLink").onclick = async () => {
+    try {
+      const value = await navigator.clipboard.readText();
+      if (!dialog.open || pending) return;
+      input.value = value.trim();
+      message.textContent = hint;
+    } catch {
+      input.focus();
+      message.textContent = "Paste the post link directly into the field.";
+    }
+  };
+  function cancelImport() {
+    pending?.abort();
+    pending = null;
+    setBusy(false);
+    input.value = "";
+    message.textContent = hint;
+  }
+  $("cancelLink").onclick = () => dialog.close();
+  dialog.addEventListener("close", cancelImport);
+  window.addEventListener("pagehide", cancelImport);
+  $("linkForm").onsubmit = async (event) => {
+    event.preventDefault();
+    if (pending) return;
+    const request = new AbortController();
+    pending = request;
+    const link = input.value.trim();
+    setBusy(true);
+    message.textContent = "Opening video…";
+    loadDetector();
+    try {
+      const response = await fetch("/api/import", {
+        method: "POST",
+        headers: { "X-PeepShow-Import": "1" },
+        body: link,
+        signal: request.signal,
+      });
+      if (!response.ok) {
+        const detail = await response.text();
+        if (!request.signal.aborted)
+          message.textContent =
+            detail || "Restart the PeepShow server to import links.";
+        return;
+      }
+      const payload = await response.blob();
+      const bytes = Number(response.headers.get("X-Track-Bytes"));
+      const prepared = bytes
+        ? readTrack(await payload.slice(0, bytes).arrayBuffer())
+        : null;
+      const video = payload.slice(bytes, payload.size, "video/mp4");
+      if (request.signal.aborted || !dialog.open) return;
+      if (!(await validateClip(video, request.signal))) {
+        if (!request.signal.aborted)
+          message.textContent = "Choose a playable MP4 up to 10 minutes long.";
+        return;
+      }
+      if (request.signal.aborted || !dialog.open) return;
+      const host = new URL(link).hostname.replace(/^www\./, "");
+      source(
+        null,
+        new File([video], host + ".mp4", { type: "video/mp4" }),
+        prepared,
+      );
+      dialog.close();
+    } catch {
+      if (!request.signal.aborted)
+        message.textContent =
+          "Import interrupted. Check the server and try again.";
+    } finally {
+      if (pending === request) {
+        pending = null;
+        setBusy(false);
+      }
+    }
+  };
+}
 function stop() {
   if (rec?.state === "recording") {
     $("record").disabled = true;
     rec.stop();
   }
 }
-function source(stream, file) {
-  loadDetector();
+function source(stream, file, preparedTrack = null) {
+  track = preparedTrack;
+  if (!track) loadDetector();
   faces = [];
   last = -1;
   clearExport();
@@ -1243,7 +1367,7 @@ v.onended = stop;
 $("record").onclick = async () => {
   if (rec) return stop();
   if (marking || picker.drawing) return error("Finish the selection first.");
-  if ((!model && mode !== "manual") || v.readyState < 2)
+  if ((!model && !track && mode !== "manual") || v.readyState < 2)
     return error("Wait for the tracker and video to load.");
   if (!window.MediaRecorder || !canvas.captureStream)
     return error(
@@ -1323,7 +1447,7 @@ if (!v.hasAttribute("src")) {
   }
 }
 tick();
-if (v.hasAttribute("src")) loadDetector();
+if (v.hasAttribute("src") && !track) loadDetector();
 async function loadDetector() {
   if (model || loadingDetector) return;
   loadingDetector = true;
@@ -1369,6 +1493,7 @@ async function loadDetector() {
     }
     last = -1;
   } catch (e) {
+    if (track) return;
     error(e);
     $("status").textContent = "Tracker unavailable";
   } finally {

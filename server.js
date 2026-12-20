@@ -24,15 +24,25 @@ const allowed = new Set([
 ]);
 const wasm =
   /^node_modules\/@mediapipe\/tasks-vision\/wasm\/vision_wasm_(nosimd_)?internal\.(js|wasm)$/;
-function createServer() {
+function createServer(origin) {
+  if (
+    origin &&
+    (!origin.startsWith("https://") || new URL(origin).origin !== origin)
+  )
+    throw Error("Set PEEPSHOW_ORIGIN to the exact HTTPS origin.");
+  const importVideo = require("./import-video.js").createImporter(origin);
   return http.createServer((req, res) => {
     const hosts = ["127.0.0.1", "localhost"].map(
       (name) => name + ":" + req.socket.localPort,
     );
     if (
-      !hosts.includes(req.headers.host) ||
+      !(origin
+        ? req.headers.host === new URL(origin).host
+        : hosts.includes(req.headers.host)) ||
       (req.headers.origin &&
-        !hosts.includes(req.headers.origin.replace(/^http:\/\//, ""))) ||
+        (origin
+          ? req.headers.origin !== origin
+          : !hosts.includes(req.headers.origin.replace(/^http:\/\//, "")))) ||
       (req.headers["sec-fetch-site"] === "cross-site" &&
         req.headers["sec-fetch-mode"] !== "navigate")
     )
@@ -46,9 +56,12 @@ function createServer() {
     );
     res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
     res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+    if (req.url === "/api/import" || req.url === "/api/qualities")
+      return importVideo(req, res);
     if (req.method !== "GET" && req.method !== "HEAD")
       return res.writeHead(405).end();
     const file = req.url.split("?")[0].slice(1) || "index.html";
+    if (origin && file === "sample.mp4") return res.writeHead(404).end();
     if (!allowed.has(file) && !wasm.test(file)) return res.writeHead(404).end();
     res.setHeader(
       "Content-Security-Policy",
@@ -92,7 +105,7 @@ if (require.main === module) {
     console.error("Run npm run setup to install the face model.");
     process.exit(1);
   }
-  createServer()
+  createServer(process.env.PEEPSHOW_ORIGIN)
     .on("error", (e) => {
       if (e.code !== "EADDRINUSE") throw e;
       console.log("Port 4784 is in use. Check http://127.0.0.1:4784");

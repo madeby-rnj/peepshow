@@ -1,8 +1,12 @@
 # Security and privacy
 
-PeepShow is designed to run on one trusted computer. The bundled Node server listens on 127.0.0.1 port 4784. Do not expose it to the network. No authentication, storage service, or multi-user isolation is included.
+PeepShow is designed for one trusted user. The Node server listens on 127.0.0.1 port 4784. Keep this listener private. For an HTTPS installation, enforce authentication at the proxy and isolate the worker from private networks, metadata endpoints and credentials. The origin check alone provides no user authentication. Public multi-user hosting needs separate access controls, per-user job limits and worker isolation.
+
+Server analysis processes the selected public post on the worker machine. The worker returns the video and facial coordinates to the browser. Local file and camera modes stay in the browser. A remote server and its network providers can observe retrieval activity.
 
 ## Data flow
+
+- **Paste link** sends the URL to the loopback server. It validates the post address and invokes yt-dlp, which contacts the platform and media hosts. The importer uses memory and sends the clip to the browser with caching disabled. The local process arguments include the normalized post URL. Use public links only. Keep yt-dlp updated. The initial URL checks do not sandbox third-party extractors or their downstream requests.
 
 - npm installation, model setup and dependency audits require network access. Setup checks a pinned SHA-256 digest before saving the model and before reusing it.
 - The player reads local files via browser object URLs. Camera mode requests video only. The app does not send footage, face boxes, landmarks or calibration data to a backend.
@@ -14,7 +18,7 @@ PeepShow is designed to run on one trusted computer. The bundled Node server lis
 
 The [OWASP HTTP Headers Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html) informed the response header review.
 
-The server permits GET and HEAD on specific resources. It checks host and origin, limits cross-site access, rejects framing, disables microphone access and restricts page connections. The content policy permits inline styling for the controls and WebAssembly compilation for local inference.
+The server permits GET and HEAD on specific resources. The local import endpoint requires a same-origin POST with a custom header and allows six starts per minute. The server checks host and origin, limits cross-site access, rejects framing, disables microphone access and restricts page connections. The content policy permits inline styling for the controls and WebAssembly compilation for local inference.
 
 Run `npm run check` for unit tests, server regression checks and the npm advisory audit. Run `npm run test:browser` after installing Playwright Chromium for browser tests. These checks cannot detect every vulnerability. No independent security certification or penetration test is claimed.
 

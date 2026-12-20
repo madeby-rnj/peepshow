@@ -789,6 +789,48 @@ dialog::backdrop {
 dialog form {
   float: right;
 }
+#linkForm {
+  float: none;
+}
+#postLink {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid #abb3dc;
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 16px;
+  cursor: text;
+}
+#linkForm .row {
+  justify-content: flex-end;
+}
+#linkForm button {
+  min-height: 44px;
+}
+#importLink {
+  background: var(--accent);
+  color: white;
+}
+#linkStatus {
+  min-height: 1.5em;
+}
+@media (max-width: 1050px) {
+  header #openLink {
+    width: 42px;
+    padding: 0;
+  }
+  #openLink span {
+    display: none;
+  }
+}
+@media (max-width: 465px) {
+  header:has(#openLink:not([hidden])) .source-link {
+    display: none;
+  }
+  header #openLink {
+    margin-inline-start: auto;
+  }
+}
 h2,
 h3 {
   margin: 0;

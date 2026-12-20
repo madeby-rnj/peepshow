@@ -49,6 +49,14 @@ Installation downloads dependencies and the pinned MediaPipe model. Setup verifi
 
 The interface adapts to small screens. The local address belongs to the machine running the server. Opening the address on a separate phone does not connect to your computer. No LAN or public hosting is enabled. See [Security](SECURITY.md) for the boundaries of local processing.
 
+## Import a public video locally
+
+Install an up-to-date Python with yt-dlp in the environment used by the server. On Windows run `python -m pip install -U yt-dlp` in a virtual environment. On macOS or Linux use `python3 -m pip install -U yt-dlp` in a virtual environment. Start PeepShow from that environment with `npm start`.
+
+Choose **Paste link**, enter a public post URL and press **Open video**. PeepShow automatically prefers 720p and tracks faces during playback. Draw a face box with **Track A**. The importer recognizes X, YouTube, Instagram, TikTok, Facebook, Reddit, Vimeo, Twitch Clips, Pinterest, Bluesky and Dailymotion post links. Use footage you have permission to process. The platform must offer an accessible MP4 over HTTPS. Some posts provide video only. Sign-in requirements, platform restrictions and stream formats can prevent import.
+
+The local server retrieves one clip at a time, up to 100 MiB and 10 minutes, with a two-minute retrieval timeout. Cancel stops the request. Local file playback works offline. The static Vercel build omits the importer.
+
 ## Select missed faces
 
 PeepShow checks overlapping regions in portrait and landscape clips. **Tracking face** means the box can follow the person while the tracker waits for a reliable eye measurement. The line resumes when the eyes pass the tracking checks. **Lost** means the selected face could not be located.

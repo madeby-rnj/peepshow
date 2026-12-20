@@ -30,7 +30,7 @@
           alt=""
         />PeepShow</strong
       ><span class="local"
-        ><i data-lucide="shield-check"></i>On-device processing</span
+        ><i data-lucide="shield-check"></i>Local files stay private</span
       >
       <div class="space"></div>
       <a
@@ -39,6 +39,9 @@
         aria-label="PeepShow on GitHub"
         title="PeepShow on GitHub"
       ><i data-lucide="code-xml" aria-hidden="true"></i><span>GitHub</span></a>
+      <button hidden id="openLink" aria-label="Paste link" title="Paste link">
+        <i data-lucide="link-2"></i><span>Paste link</span>
+      </button>
       <button id="cam" title="Toggle camera">
         <i data-lucide="video"></i>Camera</button
       ><button id="openFile" class="primary" aria-label="Open video" title="Open video">
@@ -328,12 +331,27 @@
     </main>
     <footer>
       <span
-        ><i data-lucide="lock-keyhole"></i> Your footage stays on this
-        device.</span
+        ><i data-lucide="lock-keyhole"></i> Local files stay on this device.</span
       ><button id="guideBtn">
         <i data-lucide="circle-help"></i>Quick guide
       </button>
     </footer>
+    <dialog id="linkDialog" aria-labelledby="linkTitle">
+      <form id="linkForm">
+        <h2 id="linkTitle">Open a video link</h2>
+        <p>Paste a public video link. Tracking starts during playback.</p>
+        <div class="row">
+          <input id="postLink" type="url" required maxlength="2048" autocomplete="off"
+            autofocus placeholder="https://…" aria-label="Public video link" />
+          <button type="button" id="pasteLink">Paste</button>
+        </div>
+        <p id="linkStatus" role="status">Up to 10 minutes and 100 MiB.</p>
+        <div class="row">
+          <button type="button" id="cancelLink">Cancel</button>
+          <button type="submit" id="importLink">Open video</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="guide" aria-labelledby="guideTitle">
       <form method="dialog">
         <button aria-label="Close guide"><i data-lucide="x"></i></button>
