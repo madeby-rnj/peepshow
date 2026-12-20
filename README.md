@@ -51,6 +51,8 @@ The interface adapts to small screens. The local address belongs to the machine 
 
 ## Select missed faces
 
+PeepShow checks overlapping regions in portrait and landscape clips. **Tracking face** means the box can follow the person while the tracker waits for a reliable eye measurement. The line resumes when the eyes pass the tracking checks. **Lost** means the selected face could not be located.
+
 1. Choose **Track A** above the player. The clip pauses. Drag a rectangle around the whole face of the person whose eyes to follow. Include forehead, eyes and chin. Keep other faces outside the box.
 2. Optionally choose **Target B** and draw around the other person. Unassigned roles use automatic detection. With two boxes, the arrow button swaps their roles. Press Play to continue.
 3. Solid boxes indicate detected faces. A dashed box means the detector is searching. Redraw a box if the person leaves it. Escape cancels drawing. **Boxes** hides the guides while preserving tracking. **Clear** returns to automatic detection.

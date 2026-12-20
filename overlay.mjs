@@ -50,7 +50,7 @@ export function drawInterview(c, list, ray, time, settings, video, preview) {
     c.fill();
     c.fillStyle = "#fff";
     c.font = "bold 14px Consolas, monospace";
-    c.fillText(valid ? ray.label : "TRACKING PAUSED", 105, 24);
+    c.fillText(valid ? ray.label : "FACE TRACKER", 105, 24);
     c.fillStyle = "#b4c4ce";
     c.font = "bold 13px Consolas, monospace";
     c.fillText("ESTIMATE", 360, 24);

@@ -7,7 +7,34 @@ import {
   coincident,
   followBox,
   cropFace,
+  findBoxes,
+  faceCenterX,
+  recoverEyes,
 } from "../regions.mjs";
+
+test("profile fallback maps square crops and rejects weak detections", () => {
+  const video = { videoWidth: 320, videoHeight: 570 };
+  const context = { canvas: { width: 448 }, fillRect() {}, drawImage() {} };
+  const detector = {
+    detect: () => ({
+      detections: [0.8, 0.35].map((score) => ({
+        categories: [{ score }],
+        boundingBox: { originX: 112, originY: 112, width: 224, height: 224 },
+      })),
+    }),
+  };
+  const region = { x: 0, y: 70 / 570, w: 1, h: 320 / 570 };
+  const matches = findBoxes(video, detector, context, region);
+  assert.equal(matches.length, 1);
+  assert.equal(faceCenterX(matches[0]), 0.5);
+  assert.ok(containsFace(region, matches[0]));
+  assert.ok(
+    coincident(matches[0], [
+      { x: 0.25, y: 150 / 570 },
+      { x: 0.75, y: 310 / 570 },
+    ]),
+  );
+});
 
 test("portrait video coordinates exclude pillarboxing in a wide player", () => {
   assert.deepEqual(fitVideo(1080, 1920, 1080, 640), {
@@ -78,4 +105,26 @@ test("rotated crop maps landmarks and pose back into source coordinates", () => 
   assert.ok(Math.abs(f[2].y - 0.5) < 1e-7);
   assert.ok(Math.abs(f.roll) < 1e-7);
   assert.ok(f.forward[1] < 0);
+  const detection = { bounds: region };
+  const recovered = recoverEyes(video, detection, detector, ctx, () => {});
+  assert.ok(Array.isArray(recovered));
+  const missed = { detect: () => ({ faceLandmarks: [] }) };
+  assert.equal(
+    recoverEyes(video, detection, missed, ctx, () => {}),
+    detection,
+  );
+  const outside = {
+    detect: () => ({
+      faceLandmarks: [
+        [
+          { x: 0.97, y: 0.9 },
+          { x: 1, y: 1 },
+        ],
+      ],
+    }),
+  };
+  assert.equal(
+    recoverEyes(video, detection, outside, ctx, () => {}),
+    detection,
+  );
 });

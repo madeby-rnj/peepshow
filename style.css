@@ -940,9 +940,10 @@ h3 {
     padding: 10px 13px;
     font-size: 12px;
   }
-  #readout:not(:empty) {
+  #readout {
     order: 3;
     flex-basis: 100%;
+    min-height: 1.5em;
   }
   #screenView.portrait {
     height: clamp(310px, 54svh, 540px);

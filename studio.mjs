@@ -5,12 +5,16 @@ import {
   regionFace,
   imageFollower,
   followBox,
+  findBoxes,
+  faceCenterX,
+  recoverEyes,
 } from "./regions.mjs";
 import { angles, filterAngles, interviewProjection } from "./interview.mjs";
 import { drawInterview } from "./overlay.mjs";
 import {
   FilesetResolver,
   FaceLandmarker,
+  FaceDetector,
 } from "./node_modules/@mediapipe/tasks-vision/vision_bundle.mjs";
 import {
   liveBearing,
@@ -40,9 +44,12 @@ function icon(id, name, text = "") {
   icons();
 }
 icons();
+let loadingDetector = false;
 let model,
   color,
   faces = [],
+  detectedCount = 0,
+  observerBoxOnly = false,
   last = -1,
   rec,
   url,
@@ -409,8 +416,9 @@ $("calibrate").onclick = () => {
   v.play().catch(error);
 };
 function status(label, valid = false) {
-  $("status").textContent = label;
-  $("status").className = valid ? "ok" : "";
+  const element = $("status");
+  if (element.textContent !== label) element.textContent = label;
+  element.classList.toggle("ok", valid);
 }
 for (const hue of [
   "#ff3520",
@@ -493,9 +501,13 @@ function people() {
     : list;
 }
 const coordinates = (eyes) => eyes.map(({ x, y }) => [x, y]);
+function eyeStatus(reason) {
+  return v.paused || calibrating ? reason : "Tracking face";
+}
 function analyze(list, W, H) {
   if (mode === "manual")
     return annotatedLine(keys, frameTime) || "No manual line at this time";
+  if (observerBoxOnly) return "Tracking face";
   if (!list.length && picker.selected())
     return picker.slots[0]
       ? "Searching for A · redraw around the full face"
@@ -514,10 +526,10 @@ function analyze(list, W, H) {
     )
       return "Selected face lost";
     const eyes = measure(list[0].face, W, H);
-    if (typeof eyes === "string") return eyes;
+    if (typeof eyes === "string") return eyeStatus(eyes);
     const config = settings();
     const raw = angles(list[0], eyes, config);
-    if (typeof raw === "string") return raw;
+    if (typeof raw === "string") return eyeStatus(raw);
     filtered = filterAngles(
       filtered,
       raw,
@@ -531,10 +543,10 @@ function analyze(list, W, H) {
   const active = mode === "pair" ? list : list.slice(0, 1);
   const pairs = active.map((p) => measure(p.face, W, H));
   const invalid = pairs.find((pair) => typeof pair === "string");
-  if (invalid) return invalid;
+  if (invalid) return eyeStatus(invalid);
   if (mode === "ray") {
     const d = liveBearing(pairs[0], list[0].face.forward);
-    if (typeof d === "string") return d;
+    if (typeof d === "string") return eyeStatus(d);
     const origin = list[0].origin;
     let bearing = d;
     if (
@@ -759,7 +771,7 @@ function render() {
   const list = people(),
     f = list[0];
   const count =
-    faces.length ||
+    detectedCount ||
     Number(picker.selected() && picker.slots[1]?.found === true);
   $("count").textContent = count + " face" + (count === 1 ? "" : "s");
   if (!f && picker.selected() && picker.slots[0]) {
@@ -886,7 +898,7 @@ function render() {
 }
 const tile = document.createElement("canvas"),
   ctx = tile.getContext("2d");
-let secondary;
+let secondary, boxDetector;
 function attachBearing(face, result, index) {
   const m = result.facialTransformationMatrixes?.[index]?.data;
   if (m) {
@@ -902,15 +914,31 @@ const roiContext = roiCanvas.getContext("2d");
 const followPatch = imageFollower();
 function detectSelected() {
   const [a, b] = picker.slots;
-  // When both roles have an explicit box, no full-frame assignment can override them.
-  const automatic = a && b && secondary ? [] : detect();
+  // If both crops succeed, skip the full-frame pass. On a miss, only
+  // accept a full-frame match whose center is in the user's selection.
+  let automatic = a && b && secondary ? null : detect();
   const candidates = picker.slots.map((slot) => {
     if (!slot) return null;
     if (!slot.found) followPatch(v, slot, frameTime);
     const cropped =
       secondary &&
       regionFace(v, slot, secondary, roiContext, attachBearing, v.paused);
-    return cropped || automatic.find((f) => containsFace(slot.box, f)) || null;
+    if (cropped) return cropped;
+    automatic ??= detectFullFrame();
+    const matched = automatic.find((f) => containsFace(slot.box, f));
+    if (matched || !boxDetector) return matched || null;
+    const box = slot.box;
+    const region = {
+      x: box.x - box.w / 2,
+      y: box.y - box.h / 2,
+      w: box.w * 2,
+      h: box.h * 2,
+    };
+    return (
+      findBoxes(v, boxDetector, roiContext, region).find((f) =>
+        containsFace(box, f),
+      ) || null
+    );
   });
   if (candidates[0] && candidates[1] && coincident(...candidates))
     candidates[1] = null;
@@ -925,7 +953,7 @@ function detectSelected() {
     }
   }
   picker.refresh();
-  const spare = automatic.find((face) =>
+  const spare = automatic?.find((face) =>
     picker.slots.every(
       (slot, i) =>
         !slot ||
@@ -938,14 +966,19 @@ function detectSelected() {
   if (!observer) return [];
   return target ? [observer, target] : [observer];
 }
-function detect() {
+function detectFullFrame() {
   const detectResult = model.detectForVideo(v, performance.now());
   const full = detectResult.faceLandmarks;
   full.forEach((face, i) => attachBearing(face, detectResult, i));
+  return full;
+}
+function detect() {
+  const full = detectFullFrame();
   if (
     full.length === 2 ||
     (!two() &&
       full.length === 1 &&
+      v.videoWidth >= v.videoHeight &&
       v.videoWidth / v.videoHeight < 2 &&
       ((mode !== "ray" && mode !== "interview") ||
         Math.abs(full[0][1].x - 0.5) < 0.13)) ||
@@ -954,13 +987,24 @@ function detect() {
     return full;
   const w = v.videoWidth,
     h = v.videoHeight,
-    side = Math.min(h, w * 0.65);
+    side = Math.min(w, h, Math.max(w, h) * 0.65);
   if (tile.width !== Math.round(side))
     tile.width = tile.height = Math.round(side);
   const found = [...full];
-  for (const x of [0, w - side]) {
+  const regions =
+    w >= h
+      ? [
+          [0, (h - side) / 2],
+          [w - side, (h - side) / 2],
+        ]
+      : [
+          [0, (h - side) * 0.28],
+          [0, (h - side) * 0.72],
+          [0, 0],
+          [0, h - side],
+        ];
+  for (const [x, y] of regions) {
     if (found.length === 2) break;
-    const y = (h - side) / 2;
     ctx.drawImage(v, x, y, side, side, 0, 0, tile.width, tile.height);
     const result = secondary.detect(tile);
     const candidate = result.faceLandmarks[0];
@@ -970,10 +1014,26 @@ function detect() {
       x: (x + p.x * side) / w,
       y: (y + p.y * side) / h,
     }));
-    if (found.every((a) => Math.abs(a[1].x - face[1].x) > 0.12))
+    if (found.every((a) => !coincident(a, face)))
       found.push(attachBearing(face, result, 0));
   }
-  return found;
+  if (boxDetector) {
+    for (const [x, y] of regions) {
+      if (found.length === 2) break;
+      for (const box of findBoxes(v, boxDetector, roiContext, {
+        x: x / w,
+        y: y / h,
+        w: side / w,
+        h: side / h,
+      })) {
+        if (found.every((f) => !coincident(f, box))) found.push(box);
+        if (found.length === 2) break;
+      }
+    }
+  }
+  return found.map((face) =>
+    recoverEyes(v, face, secondary, roiContext, attachBearing),
+  );
 }
 
 // Gate both model inference and stability on fresh frames, including at 0.5x.
@@ -998,11 +1058,18 @@ function tick() {
       previous = decoded;
       if (model && last !== frameTime) {
         try {
-          faces = picker.selected()
+          const detected = picker.selected()
             ? detectSelected()
-            : detect().sort((a, b) => a[1].x - b[1].x);
+            : detect().sort((a, b) => faceCenterX(a) - faceCenterX(b));
+          detectedCount = detected.length;
+          const reverse = !picker.selected() && $("subject").selectedIndex;
+          observerBoxOnly =
+            !!detected[reverse ? detected.length - 1 : 0]?.bounds;
+          faces = observerBoxOnly ? [] : detected.filter((f) => !f.bounds);
         } catch (e) {
           faces = [];
+          observerBoxOnly = false;
+          detectedCount = 0;
           resetMotion();
           error(e);
         }
@@ -1047,11 +1114,16 @@ v.onseeked = () => {
   dirty = true;
 };
 v.onplay = () => {
+  dirty = true;
   picker.cancel();
   cancelMark();
   icon("play", "pause");
 };
-v.onpause = () => icon("play", "play");
+v.onpause = () => {
+  icon("play", "play");
+  if (picker.selected() || outcome === "Tracking face") last = -1;
+  dirty = true;
+};
 v.onerror = () =>
   error("Cannot read this video. Try an H.264 MP4 or WebM file.");
 canvas.onclick = (e) =>
@@ -1109,6 +1181,9 @@ function stop() {
   }
 }
 function source(stream, file) {
+  loadDetector();
+  faces = [];
+  last = -1;
   clearExport();
   stop();
   picker.clear();
@@ -1240,36 +1315,66 @@ if (v.readyState >= 1) v.onloadedmetadata();
 if (!v.hasAttribute("src")) {
   const hasSample =
     !__PEEPSHOW_HOSTED__ && (await fetch("sample.mp4", { method: "HEAD" })).ok;
-  if (hasSample) v.src = "sample.mp4";
-  else {
+  if (hasSample && !url && !live) v.src = "sample.mp4";
+  else if (!url && !live) {
     $("filename").textContent = "No video selected";
     status("Open a video or start the camera.");
     $("empty").hidden = false;
   }
 }
 tick();
-try {
-  const files = await FilesetResolver.forVisionTasks(
-    "./node_modules/@mediapipe/tasks-vision/wasm",
-  );
-  model = await FaceLandmarker.createFromOptions(files, {
-    baseOptions: { modelAssetPath: __PEEPSHOW_MODEL_URL__ },
-    runningMode: "VIDEO",
-    outputFacialTransformationMatrixes: true,
-    numFaces: 2,
-    minFaceDetectionConfidence: 0.38,
-  });
-  secondary = await FaceLandmarker.createFromOptions(files, {
-    baseOptions: { modelAssetPath: __PEEPSHOW_MODEL_URL__ },
-    runningMode: "IMAGE",
-    outputFacialTransformationMatrixes: true,
-    numFaces: 1,
-    minFaceDetectionConfidence: 0.35,
-  });
-  last = -1;
-} catch (e) {
-  error(e);
-  $("status").textContent = "Tracker unavailable";
+if (v.hasAttribute("src")) loadDetector();
+async function loadDetector() {
+  if (model || loadingDetector) return;
+  loadingDetector = true;
+  try {
+    const files = await FilesetResolver.forVisionTasks(
+      "./node_modules/@mediapipe/tasks-vision/wasm",
+    );
+    const response = await fetch(__PEEPSHOW_MODEL_URL__);
+    if (!response.ok) throw Error("Face model unavailable");
+    const asset = new Uint8Array(await response.arrayBuffer());
+    model = await FaceLandmarker.createFromOptions(files, {
+      baseOptions: { modelAssetBuffer: asset.slice() },
+      runningMode: "VIDEO",
+      outputFacialTransformationMatrixes: true,
+      numFaces: 2,
+      minFaceDetectionConfidence: 0.38,
+    });
+    secondary = await FaceLandmarker.createFromOptions(files, {
+      baseOptions: { modelAssetBuffer: asset.slice() },
+      runningMode: "IMAGE",
+      outputFacialTransformationMatrixes: true,
+      numFaces: 1,
+      minFaceDetectionConfidence: 0.35,
+    });
+    // The pinned task archive stores its detector as an uncompressed ZIP member.
+    const entry = new TextDecoder("latin1")
+      .decode(asset.subarray(0, 4096))
+      .indexOf("face_detector.tflite");
+    const header = entry - 30;
+    if (header >= 0) {
+      const zip = new DataView(asset.buffer, header);
+      const start = entry + zip.getUint16(26, true) + zip.getUint16(28, true);
+      if (zip.getUint32(0, true) === 0x04034b50 && zip.getUint16(8, true) === 0)
+        boxDetector = await FaceDetector.createFromOptions(files, {
+          baseOptions: {
+            modelAssetBuffer: asset.slice(
+              start,
+              start + zip.getUint32(18, true),
+            ),
+          },
+          minDetectionConfidence: 0.7,
+        });
+    }
+    last = -1;
+  } catch (e) {
+    error(e);
+    $("status").textContent = "Tracker unavailable";
+  } finally {
+    loadingDetector = false;
+    dirty = true;
+  }
 }
 function drawRay(start, end, k, W, H) {
   const dx = end[0] - start[0],

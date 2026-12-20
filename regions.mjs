@@ -21,6 +21,7 @@ export function fitVideo(width, height, viewWidth, viewHeight) {
 
 // Boxes and MediaPipe landmarks are normalized to the unletterboxed video.
 export function faceBounds(face) {
+  if (face.bounds) return face.bounds;
   const points = face.slice(0, 468);
   const x = points.map((p) => p.x),
     y = points.map((p) => p.y);
@@ -29,6 +30,37 @@ export function faceBounds(face) {
   return { x: l, y: t, w: Math.max(...x) - l, h: Math.max(...y) - t };
 }
 const center = (b) => [b.x + b.w / 2, b.y + b.h / 2];
+export function faceCenterX(face) {
+  return face.bounds ? center(face.bounds)[0] : face[1].x;
+}
+
+// A detector box carries no eye coordinates. Keep it out of the gaze estimator.
+export function findBoxes(video, detector, ctx, region) {
+  const w = video.videoWidth,
+    h = video.videoHeight;
+  const [cx, cy] = center(region);
+  const side = Math.max(region.w * w, region.h * h);
+  const x = cx * w - side / 2,
+    y = cy * h - side / 2;
+  const n = ctx.canvas.width;
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, n, n);
+  ctx.drawImage(video, x, y, side, side, 0, 0, n, n);
+  const boxes = [];
+  for (const detection of detector.detect(ctx.canvas).detections) {
+    const b = detection.boundingBox;
+    if (!b || detection.categories[0].score < 0.7) continue;
+    const left = bound((x + (b.originX * side) / n) / w, 0, 1);
+    const top = bound((y + (b.originY * side) / n) / h, 0, 1);
+    const right = bound((x + ((b.originX + b.width) * side) / n) / w, 0, 1);
+    const bottom = bound((y + ((b.originY + b.height) * side) / n) / h, 0, 1);
+    if ((right - left) * w < 20 || (bottom - top) * h < 20) continue;
+    boxes.push({
+      bounds: { x: left, y: top, w: right - left, h: bottom - top },
+    });
+  }
+  return boxes;
+}
 export function containsFace(box, face) {
   const b = faceBounds(face),
     [x, y] = center(b);
@@ -52,6 +84,12 @@ export function coincident(a, b) {
     Math.abs(x - u) < 0.55 * Math.max(p.w, q.w) &&
     Math.abs(y - v) < 0.55 * Math.max(p.h, q.h)
   );
+}
+// Only accept fresh landmarks inside the face that triggered the retry.
+export function recoverEyes(video, detection, detector, ctx, attach) {
+  if (!detection.bounds || !detector) return detection;
+  const face = cropFace(video, detection.bounds, detector, ctx, attach, 2);
+  return face && coincident(face, detection) ? face : detection;
 }
 export function followBox(box, face) {
   const b = faceBounds(face),
