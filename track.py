@@ -1,5 +1,6 @@
 """Analyze a single in-memory MP4. stdout is a packed, time-indexed face track."""
 import io
+from contextlib import contextmanager
 import struct
 import sys
 from zipfile import ZipFile
@@ -74,8 +75,8 @@ def detect(image, detector, crop_detector, box_detector, ms):
     return faces, extra
 
 
-def analyze():
-    data = io.BytesIO(sys.stdin.buffer.read())
+@contextmanager
+def detectors():
     with ZipFile(Path(__file__).with_name("face.task")) as archive:
         box_options = vision.FaceDetectorOptions(
             base_options=mp.tasks.BaseOptions(model_asset_buffer=archive.read("face_detector.tflite")),
@@ -86,11 +87,16 @@ def analyze():
         output_facial_transformation_matrixes=True,
     )
     with (
-        av.open(data, format="mp4") as video,
         vision.FaceLandmarker.create_from_options(options) as detector,
         vision.FaceLandmarker.create_from_options(crop_options) as crop_detector,
         vision.FaceDetector.create_from_options(box_options) as box_detector,
     ):
+        yield detector, crop_detector, box_detector
+
+
+def analyze():
+    data = io.BytesIO(sys.stdin.buffer.read())
+    with av.open(data, format="mp4") as video, detectors() as landmarks:
         stream = video.streams.video[0]
         if stream.cctx.width * stream.cctx.height > 4096 * 2160:
             raise ValueError("Oversized video")
@@ -109,7 +115,7 @@ def analyze():
             last = ms
             pixels = frame.to_ndarray(format="rgb24")
             image = mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(pixels))
-            faces, boxes = detect(image, detector, crop_detector, box_detector, ms)
+            faces, boxes = detect(image, *landmarks, ms)
             # Lower 16 bits count meshes. Upper 16 bits count trailing XYWH boxes.
             output = sys.stdout.buffer
             output.write(struct.pack("<IHH", ms, len(faces), len(boxes)))

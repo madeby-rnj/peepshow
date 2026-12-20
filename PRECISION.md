@@ -37,3 +37,10 @@ The default preview combines the projected head-forward axis with the iris offse
 5. Keep private media outside source control. Publish only results and fixtures cleared for redistribution. Do not infer intent, attention, deception or medical status from these overlays.
 
 The tests in this repository use synthetic geometry and browser interaction checks. These check implementation behavior. They do not measure human gaze accuracy.
+
+## External baselines
+
+- [Gaze-LLE](https://github.com/fkryan/gazelle) is the first candidate for interview footage. Its [inference code](https://github.com/fkryan/gazelle/blob/main/gazelle/model.py) takes a frame and a head box per subject and returns a target heatmap. The in/out variant also estimates whether the target is outside the frame. Compare the heatmap peak against labeled targets and use the in/out prediction to evaluate missed and false face hits.
+- [ptgaze](https://github.com/hysts/pytorch_mpiigaze_demo) is a direction baseline. Its [estimator](https://github.com/hysts/pytorch_mpiigaze_demo/blob/main/ptgaze/gaze_estimator.py) normalizes the face or eye crops using head pose and camera parameters, then transforms the predicted gaze vector back into camera coordinates. Compare angular error on shots with known camera geometry and targets.
+
+Both repositories publish MIT-licensed code. Check the terms for the exact checkpoint, backbone and any evaluation data before incorporating or publishing them. Run the comparison offline on the same held-out footage with identical subject assignments. Record endpoint error, false face hits, coverage and processing time. Use the results to decide whether a model improves the current estimator enough to justify its runtime cost.

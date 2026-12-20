@@ -114,6 +114,23 @@ Keys and calibration are in memory. Changing video or reloading clears them. Exp
 
 ## Development
 
+### Render a local Gaze-LLE preview
+
+Run `npm run setup` once to obtain the face landmark model. In a separate Python environment, install PyTorch and Torchvision using the [PyTorch installation selector](https://pytorch.org/get-started/locally/), then run:
+
+```sh
+python -m pip install av==19.1.0 mediapipe==1.5.0 pillow timm matplotlib
+git clone --branch v1.0.0 --depth 1 https://github.com/fkryan/gazelle.git .venv/gazelle-source
+```
+
+Download `gazelle_dinov2_vitb14_inout.pt` from the [official Gaze-LLE release](https://github.com/fkryan/gazelle/releases/tag/v1.0.0) to a folder outside source control. The model initializes its DINOv2 backbone from PyTorch Hub on first use. Render a five-second preview with:
+
+```sh
+python gazelle_video.py input.mp4 preview.mp4 --gazelle-source .venv/gazelle-source --checkpoint path/to/gazelle_dinov2_vitb14_inout.pt --seconds 5
+```
+
+Open the resulting MP4 in PeepShow or a video player. The preview draws estimates for up to two faces and omits predictions below the in-frame threshold. It is video-only and runs locally outside the browser. Remove `--seconds 5` for the full clip. See [Precision and evaluation](PRECISION.md) before relying on its estimates.
+
 - Edit `studio.mjs` for browser integration, drawing and controls, `gaze.mjs` for eye measurements and calibration, `interview.mjs` for viewing geometry, and `overlay.mjs` for the interview graphics.
 - `npm run build` regenerates `app.js`. Refresh the browser after rebuilding.
 - `npm test` runs deterministic tests without a camera or model.

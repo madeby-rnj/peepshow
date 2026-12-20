@@ -1,5 +1,7 @@
 # Third-party components
 
+- The optional local preview tool uses [Gaze-LLE](https://github.com/fkryan/gazelle) by Fiona Ryan and collaborators, with its [MIT-licensed source](https://github.com/fkryan/gazelle/blob/main/LICENSE) and [DINOv2](https://github.com/facebookresearch/dinov2) backbone. Users obtain the official checkpoint separately. PeepShow distributes neither checkpoint.
+
 The ISC license covers original PeepShow code. The source distribution excludes installed dependencies, generated bundles, model weights and demo media.
 
 - MediaPipe Tasks Vision is installed from npm under Apache-2.0. [Project and notices](https://github.com/google-ai-edge/mediapipe).
