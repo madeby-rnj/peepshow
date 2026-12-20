@@ -55,6 +55,8 @@ Install an up-to-date Python with yt-dlp in the environment used by the server. 
 
 Choose **Paste link**, enter a public post URL and press **Open video**. PeepShow automatically prefers 720p and tracks faces during playback. Draw a face box with **Track A**. The importer recognizes X, YouTube, Instagram, TikTok, Facebook, Reddit, Vimeo, Twitch Clips, Pinterest, Bluesky and Dailymotion post links. Use footage you have permission to process. The platform must offer an accessible MP4 over HTTPS. Some posts provide video only. Sign-in requirements, platform restrictions and stream formats can prevent import.
 
+On Vercel, **Paste link** opens direct HTTPS video URLs from hosts that allow cross-origin browser requests. The browser downloads the video directly, up to 100 MiB and 10 minutes. Social-post imports use the local app.
+
 The local server retrieves one clip at a time, up to 100 MiB and 10 minutes, with a two-minute retrieval timeout. Cancel stops the request. Local file playback works offline. The static Vercel build omits the importer.
 
 ## Select missed faces

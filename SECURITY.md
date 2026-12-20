@@ -6,7 +6,8 @@ Server analysis processes the selected public post on the worker machine. The wo
 
 ## Data flow
 
-- **Paste link** sends the URL to the loopback server. It validates the post address and invokes yt-dlp, which contacts the platform and media hosts. The importer uses memory and sends the clip to the browser with caching disabled. The local process arguments include the normalized post URL. Use public links only. Keep yt-dlp updated. The initial URL checks do not sandbox third-party extractors or their downstream requests.
+- In the local app, **Paste link** sends the URL to the loopback server. It validates the post address and invokes yt-dlp, which contacts the platform and media hosts. The importer uses memory and sends the clip to the browser with caching disabled. The local process arguments include the normalized post URL. Use public links only. Keep yt-dlp updated. The initial URL checks do not sandbox third-party extractors or their downstream requests.
+- In the hosted app, **Paste link** fetches a direct HTTPS video URL from the browser with credentials omitted. The video host receives the request. Vercel does not receive or process the video.
 
 - npm installation, model setup and dependency audits require network access. Setup checks a pinned SHA-256 digest before saving the model and before reusing it.
 - The player reads local files via browser object URLs. Camera mode requests video only. The app does not send footage, face boxes, landmarks or calibration data to a backend.

@@ -1178,7 +1178,26 @@ $("expand").onclick = async () => {
   }
 };
 $("empty").onclick = $("openFile").onclick = () => $("file").click();
-if (!__PEEPSHOW_HOSTED__) {
+{
+  async function downloadDirectClip(link, signal) {
+    const limit = 100 * 1024 * 1024;
+    const response = await fetch(link, {
+      credentials: "omit",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
+    });
+    const type = response.headers.get("Content-Type")?.split(";")[0].trim();
+    if (!response.ok || !response.body || !/^video\//i.test(type ?? ""))
+      throw new Error("Use a direct link to a video file, such as an MP4.");
+    let size = 0;
+    const chunks = [];
+    for await (const chunk of response.body) {
+      size += chunk.byteLength;
+      if (size > limit) throw new Error("Choose a video under 100 MiB.");
+      chunks.push(chunk);
+    }
+    return new Blob(chunks, { type });
+  }
+
   async function validateClip(blob, signal) {
     const probe = document.createElement("video");
     const objectUrl = URL.createObjectURL(blob);
@@ -1211,6 +1230,9 @@ if (!__PEEPSHOW_HOSTED__) {
   const input = $("postLink");
   const message = $("linkStatus");
   const hint = message.textContent;
+  if (__PEEPSHOW_HOSTED__)
+    $("linkHelp").textContent =
+      "Paste a direct HTTPS video URL. The video host must allow browser access.";
   let pending;
   function setBusy(busy) {
     for (const element of [input, $("importLink"), $("pasteLink")])
@@ -1229,7 +1251,7 @@ if (!__PEEPSHOW_HOSTED__) {
       message.textContent = hint;
     } catch {
       input.focus();
-      message.textContent = "Paste the post link directly into the field.";
+      message.textContent = "Paste the video link directly into the field.";
     }
   };
   function cancelImport() {
@@ -1252,6 +1274,41 @@ if (!__PEEPSHOW_HOSTED__) {
     message.textContent = "Opening video…";
     loadDetector();
     try {
+      if (__PEEPSHOW_HOSTED__) {
+        const direct = new URL(link);
+        if (
+          direct.protocol !== "https:" ||
+          direct.username ||
+          direct.password
+        ) {
+          message.textContent = "Enter a direct HTTPS video URL.";
+          return;
+        }
+        let video;
+        try {
+          video = await downloadDirectClip(direct, request.signal);
+        } catch (error) {
+          if (!request.signal.aborted)
+            message.textContent =
+              error.name === "TimeoutError"
+                ? "The video took too long to load."
+                : error instanceof TypeError
+                  ? "This video host may block browser access. Try another direct link or open a local file."
+                  : error.message;
+          return;
+        }
+        if (request.signal.aborted || !dialog.open) return;
+        if (!(await validateClip(video, request.signal))) {
+          if (!request.signal.aborted)
+            message.textContent =
+              "Choose a playable video up to 10 minutes long.";
+          return;
+        }
+        if (request.signal.aborted || !dialog.open) return;
+        source(null, new File([video], direct.hostname, { type: video.type }));
+        dialog.close();
+        return;
+      }
       const response = await fetch("/api/import", {
         method: "POST",
         headers: { "X-PeepShow-Import": "1" },

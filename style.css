@@ -823,12 +823,21 @@ dialog form {
     display: none;
   }
 }
-@media (max-width: 465px) {
-  header:has(#openLink:not([hidden])) .source-link {
+@media (max-width: 405px) {
+  header:has(#openLink:not([hidden])) > .space {
     display: none;
   }
-  header #openLink {
+  header:has(#openLink:not([hidden])) .source-link {
     margin-inline-start: auto;
+  }
+  header:has(#openLink:not([hidden])) #openFile {
+    width: 42px;
+    padding: 0;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  header:has(#openLink:not([hidden])) #openFile span {
+    display: none;
   }
 }
 h2,
